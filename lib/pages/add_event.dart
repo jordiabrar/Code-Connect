@@ -27,6 +27,16 @@ class _AddEventPageState extends State<AddEventPage> {
   final _dateCtrl = TextEditingController();
   final _locationCtrl = TextEditingController();
   final _contactCtrl = TextEditingController();
+  final _eventLinkCtrl = TextEditingController();
+
+  // pilihan event type
+  final List<String> _eventTypes = [
+    'pelatihan',
+    'workshop',
+    'webinar',
+    'lomba'
+  ];
+  String _selectedEventType = 'pelatihan';
 
   @override
   void dispose() {
@@ -35,6 +45,7 @@ class _AddEventPageState extends State<AddEventPage> {
     _dateCtrl.dispose();
     _locationCtrl.dispose();
     _contactCtrl.dispose();
+    _eventLinkCtrl.dispose();
     super.dispose();
   }
 
@@ -79,6 +90,11 @@ class _AddEventPageState extends State<AddEventPage> {
         date: Value(DateTime.parse(_dateCtrl.text)),
         location: Value(_locationCtrl.text.trim()),
         contact: Value(_contactCtrl.text.trim()),
+        // jika kosong -> simpan null
+        eventLink: Value(_eventLinkCtrl.text.trim().isEmpty
+            ? null
+            : _eventLinkCtrl.text.trim()),
+        eventType: Value(_selectedEventType),
       );
 
       await DBProvider.db.into(DBProvider.db.events).insert(companion);
@@ -241,6 +257,47 @@ class _AddEventPageState extends State<AddEventPage> {
             validator: (v) =>
                 (v != null && v.trim().isNotEmpty) ? null : 'Harus diisi',
           ),
+          const SizedBox(height: 16),
+
+          // Event Type - pilihan tombol (ChoiceChips)
+          const Text('Event Type', style: TextStyle(fontSize: 14)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: _eventTypes.map((type) {
+              final selected = _selectedEventType == type;
+              return ChoiceChip(
+                label: Text(type),
+                selected: selected,
+                onSelected: (_) {
+                  setState(() => _selectedEventType = type);
+                },
+                selectedColor: Colors.green.shade300,
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+
+          // Event Link
+          TextFormField(
+            controller: _eventLinkCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Event Link (mandatory)',
+              border: OutlineInputBorder(),
+              hintText: 'https://example.com/register',
+            ),
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return null; // optional
+              final uri = Uri.tryParse(v.trim());
+              if (uri == null ||
+                  !(uri.hasScheme &&
+                      (uri.scheme == 'http' || uri.scheme == 'https'))) {
+                return 'Format URL salah';
+              }
+              return null;
+            },
+          ),
+
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,

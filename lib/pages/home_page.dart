@@ -3,6 +3,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:rpl/data/db_provider.dart';
 import 'package:rpl/data/database.dart';
 
@@ -155,6 +156,8 @@ class _HomePageState extends State<HomePage> {
                                 event: e,
                                 isFavorite: isFav,
                                 onFavorite: () => _toggleFavorite(e),
+                                onOpenLink: (link) =>
+                                    _launchLink(context, link),
                               ),
                             ),
                           );
@@ -170,23 +173,55 @@ class _HomePageState extends State<HomePage> {
       },
     );
   }
+
+  Future<void> _launchLink(BuildContext context, String? link) async {
+    if (link == null || link.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Link tidak tersedia')));
+      return;
+    }
+    final uri = Uri.tryParse(link.trim());
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Format URL salah')));
+      return;
+    }
+
+    try {
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Gagal membuka link')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Gagal membuka link')));
+    }
+  }
 }
 
 class _EventCard extends StatelessWidget {
   final Event event;
   final bool isFavorite;
   final VoidCallback onFavorite;
+  final void Function(String? link) onOpenLink;
 
   const _EventCard({
     Key? key,
     required this.event,
     required this.isFavorite,
     required this.onFavorite,
+    required this.onOpenLink,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     final dateStr = event.date.toLocal().toIso8601String().split('T').first;
+    final eventType = (event.eventType ?? 'pelatihan').toString();
+    final hasLink =
+        (event.eventLink != null && event.eventLink!.trim().isNotEmpty);
+
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       clipBehavior: Clip.hardEdge,
@@ -207,9 +242,24 @@ class _EventCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(event.title,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold)),
+                      // event type chip + title
+                      Row(
+                        children: [
+                          Chip(
+                            label: Text(
+                              eventType,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                            backgroundColor: _colorForEventType(eventType),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(event.title,
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 4),
                       Text(dateStr,
                           style: const TextStyle(
@@ -217,19 +267,43 @@ class _EventCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: Icon(
-                    isFavorite ? Icons.star : Icons.star_border,
-                    color: const Color.fromARGB(255, 213, 135, 9),
-                  ),
-                  onPressed: onFavorite,
-                )
+                Column(
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        isFavorite ? Icons.star : Icons.star_border,
+                        color: const Color.fromARGB(255, 213, 135, 9),
+                      ),
+                      onPressed: onFavorite,
+                    ),
+                    if (hasLink)
+                      IconButton(
+                        icon: const Icon(Icons.open_in_new),
+                        tooltip: 'Open event link',
+                        onPressed: () => onOpenLink(event.eventLink),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  Color _colorForEventType(String type) {
+    switch (type) {
+      case 'workshop':
+        return Colors.blue;
+      case 'webinar':
+        return Colors.purple;
+      case 'lomba':
+        return Colors.orange;
+      case 'pelatihan':
+      default:
+        return Colors.green;
+    }
   }
 }
 
@@ -245,8 +319,37 @@ class _DetailPage extends StatelessWidget {
     required this.onFavorite,
   }) : super(key: key);
 
+  Future<void> _launchLink(BuildContext context, String? link) async {
+    if (link == null || link.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Link tidak tersedia')));
+      return;
+    }
+    final uri = Uri.tryParse(link.trim());
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Format URL salah')));
+      return;
+    }
+
+    try {
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Gagal membuka link')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Gagal membuka link')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final eventType = (event.eventType ?? 'pelatihan').toString();
+    final hasLink =
+        (event.eventLink != null && event.eventLink!.trim().isNotEmpty);
     return Scaffold(
       appBar: AppBar(
         title: Text(event.title),
@@ -268,10 +371,23 @@ class _DetailPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  event.title,
-                  style: const TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.bold),
+                // title + event type
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        event.title,
+                        style: const TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Chip(
+                      label: Text(eventType,
+                          style: const TextStyle(color: Colors.white)),
+                      backgroundColor: _colorForEventType(eventType),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Text(event.date.toLocal().toIso8601String().split('T').first),
@@ -283,11 +399,35 @@ class _DetailPage extends StatelessWidget {
                 Text('Location: ${event.location}'),
                 const SizedBox(height: 8),
                 Text('Contact: ${event.contact}'),
+                const SizedBox(height: 16),
+                if (hasLink)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _launchLink(context, event.eventLink),
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('Open Event Link'),
+                    ),
+                  ),
               ],
             ),
           )
         ],
       ),
     );
+  }
+
+  Color _colorForEventType(String type) {
+    switch (type) {
+      case 'workshop':
+        return Colors.blue;
+      case 'webinar':
+        return Colors.purple;
+      case 'lomba':
+        return Colors.orange;
+      case 'pelatihan':
+      default:
+        return Colors.green;
+    }
   }
 }

@@ -429,9 +429,34 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
       type: DriftSqlType.string,
       requiredDuringInsert: true,
       $customConstraints: 'NOT NULL');
+  static const VerificationMeta _eventLinkMeta =
+      const VerificationMeta('eventLink');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, pamphlet, title, description, date, location, contact];
+  late final GeneratedColumn<String> eventLink = GeneratedColumn<String>(
+      'event_link', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _eventTypeMeta =
+      const VerificationMeta('eventType');
+  @override
+  late final GeneratedColumn<String> eventType = GeneratedColumn<String>(
+      'event_type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      $customConstraints:
+          'NOT NULL CHECK(event_type IN (\'pelatihan\',\'workshop\',\'webinar\',\'lomba\'))',
+      defaultValue: const Constant('pelatihan'));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        pamphlet,
+        title,
+        description,
+        date,
+        location,
+        contact,
+        eventLink,
+        eventType
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -483,6 +508,14 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
     } else if (isInserting) {
       context.missing(_contactMeta);
     }
+    if (data.containsKey('event_link')) {
+      context.handle(_eventLinkMeta,
+          eventLink.isAcceptableOrUnknown(data['event_link']!, _eventLinkMeta));
+    }
+    if (data.containsKey('event_type')) {
+      context.handle(_eventTypeMeta,
+          eventType.isAcceptableOrUnknown(data['event_type']!, _eventTypeMeta));
+    }
     return context;
   }
 
@@ -506,6 +539,10 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
           .read(DriftSqlType.string, data['${effectivePrefix}location'])!,
       contact: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}contact'])!,
+      eventLink: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}event_link']),
+      eventType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}event_type'])!,
     );
   }
 
@@ -523,6 +560,12 @@ class Event extends DataClass implements Insertable<Event> {
   final DateTime date;
   final String location;
   final String contact;
+
+  /// Link pendaftaran atau detail event, boleh null
+  final String? eventLink;
+
+  /// Tipe event, wajib dan dibatasi ke beberapa pilihan
+  final String eventType;
   const Event(
       {required this.id,
       required this.pamphlet,
@@ -530,7 +573,9 @@ class Event extends DataClass implements Insertable<Event> {
       required this.description,
       required this.date,
       required this.location,
-      required this.contact});
+      required this.contact,
+      this.eventLink,
+      required this.eventType});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -541,6 +586,10 @@ class Event extends DataClass implements Insertable<Event> {
     map['date'] = Variable<DateTime>(date);
     map['location'] = Variable<String>(location);
     map['contact'] = Variable<String>(contact);
+    if (!nullToAbsent || eventLink != null) {
+      map['event_link'] = Variable<String>(eventLink);
+    }
+    map['event_type'] = Variable<String>(eventType);
     return map;
   }
 
@@ -553,6 +602,10 @@ class Event extends DataClass implements Insertable<Event> {
       date: Value(date),
       location: Value(location),
       contact: Value(contact),
+      eventLink: eventLink == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventLink),
+      eventType: Value(eventType),
     );
   }
 
@@ -567,6 +620,8 @@ class Event extends DataClass implements Insertable<Event> {
       date: serializer.fromJson<DateTime>(json['date']),
       location: serializer.fromJson<String>(json['location']),
       contact: serializer.fromJson<String>(json['contact']),
+      eventLink: serializer.fromJson<String?>(json['eventLink']),
+      eventType: serializer.fromJson<String>(json['eventType']),
     );
   }
   @override
@@ -580,6 +635,8 @@ class Event extends DataClass implements Insertable<Event> {
       'date': serializer.toJson<DateTime>(date),
       'location': serializer.toJson<String>(location),
       'contact': serializer.toJson<String>(contact),
+      'eventLink': serializer.toJson<String?>(eventLink),
+      'eventType': serializer.toJson<String>(eventType),
     };
   }
 
@@ -590,7 +647,9 @@ class Event extends DataClass implements Insertable<Event> {
           String? description,
           DateTime? date,
           String? location,
-          String? contact}) =>
+          String? contact,
+          Value<String?> eventLink = const Value.absent(),
+          String? eventType}) =>
       Event(
         id: id ?? this.id,
         pamphlet: pamphlet ?? this.pamphlet,
@@ -599,6 +658,8 @@ class Event extends DataClass implements Insertable<Event> {
         date: date ?? this.date,
         location: location ?? this.location,
         contact: contact ?? this.contact,
+        eventLink: eventLink.present ? eventLink.value : this.eventLink,
+        eventType: eventType ?? this.eventType,
       );
   Event copyWithCompanion(EventsCompanion data) {
     return Event(
@@ -610,6 +671,8 @@ class Event extends DataClass implements Insertable<Event> {
       date: data.date.present ? data.date.value : this.date,
       location: data.location.present ? data.location.value : this.location,
       contact: data.contact.present ? data.contact.value : this.contact,
+      eventLink: data.eventLink.present ? data.eventLink.value : this.eventLink,
+      eventType: data.eventType.present ? data.eventType.value : this.eventType,
     );
   }
 
@@ -622,14 +685,16 @@ class Event extends DataClass implements Insertable<Event> {
           ..write('description: $description, ')
           ..write('date: $date, ')
           ..write('location: $location, ')
-          ..write('contact: $contact')
+          ..write('contact: $contact, ')
+          ..write('eventLink: $eventLink, ')
+          ..write('eventType: $eventType')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, pamphlet, title, description, date, location, contact);
+  int get hashCode => Object.hash(id, pamphlet, title, description, date,
+      location, contact, eventLink, eventType);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -640,7 +705,9 @@ class Event extends DataClass implements Insertable<Event> {
           other.description == this.description &&
           other.date == this.date &&
           other.location == this.location &&
-          other.contact == this.contact);
+          other.contact == this.contact &&
+          other.eventLink == this.eventLink &&
+          other.eventType == this.eventType);
 }
 
 class EventsCompanion extends UpdateCompanion<Event> {
@@ -651,6 +718,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
   final Value<DateTime> date;
   final Value<String> location;
   final Value<String> contact;
+  final Value<String?> eventLink;
+  final Value<String> eventType;
   const EventsCompanion({
     this.id = const Value.absent(),
     this.pamphlet = const Value.absent(),
@@ -659,6 +728,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.date = const Value.absent(),
     this.location = const Value.absent(),
     this.contact = const Value.absent(),
+    this.eventLink = const Value.absent(),
+    this.eventType = const Value.absent(),
   });
   EventsCompanion.insert({
     this.id = const Value.absent(),
@@ -668,6 +739,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
     required DateTime date,
     required String location,
     required String contact,
+    this.eventLink = const Value.absent(),
+    this.eventType = const Value.absent(),
   })  : pamphlet = Value(pamphlet),
         title = Value(title),
         description = Value(description),
@@ -682,6 +755,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Expression<DateTime>? date,
     Expression<String>? location,
     Expression<String>? contact,
+    Expression<String>? eventLink,
+    Expression<String>? eventType,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -691,6 +766,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
       if (date != null) 'date': date,
       if (location != null) 'location': location,
       if (contact != null) 'contact': contact,
+      if (eventLink != null) 'event_link': eventLink,
+      if (eventType != null) 'event_type': eventType,
     });
   }
 
@@ -701,7 +778,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
       Value<String>? description,
       Value<DateTime>? date,
       Value<String>? location,
-      Value<String>? contact}) {
+      Value<String>? contact,
+      Value<String?>? eventLink,
+      Value<String>? eventType}) {
     return EventsCompanion(
       id: id ?? this.id,
       pamphlet: pamphlet ?? this.pamphlet,
@@ -710,6 +789,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
       date: date ?? this.date,
       location: location ?? this.location,
       contact: contact ?? this.contact,
+      eventLink: eventLink ?? this.eventLink,
+      eventType: eventType ?? this.eventType,
     );
   }
 
@@ -737,6 +818,12 @@ class EventsCompanion extends UpdateCompanion<Event> {
     if (contact.present) {
       map['contact'] = Variable<String>(contact.value);
     }
+    if (eventLink.present) {
+      map['event_link'] = Variable<String>(eventLink.value);
+    }
+    if (eventType.present) {
+      map['event_type'] = Variable<String>(eventType.value);
+    }
     return map;
   }
 
@@ -749,7 +836,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
           ..write('description: $description, ')
           ..write('date: $date, ')
           ..write('location: $location, ')
-          ..write('contact: $contact')
+          ..write('contact: $contact, ')
+          ..write('eventLink: $eventLink, ')
+          ..write('eventType: $eventType')
           ..write(')'))
         .toString();
   }
@@ -1230,6 +1319,8 @@ typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
   required DateTime date,
   required String location,
   required String contact,
+  Value<String?> eventLink,
+  Value<String> eventType,
 });
 typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<int> id,
@@ -1239,6 +1330,8 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<DateTime> date,
   Value<String> location,
   Value<String> contact,
+  Value<String?> eventLink,
+  Value<String> eventType,
 });
 
 final class $$EventsTableReferences
@@ -1289,6 +1382,12 @@ class $$EventsTableFilterComposer
 
   ColumnFilters<String> get contact => $composableBuilder(
       column: $table.contact, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get eventLink => $composableBuilder(
+      column: $table.eventLink, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get eventType => $composableBuilder(
+      column: $table.eventType, builder: (column) => ColumnFilters(column));
 
   Expression<bool> favoritesRefs(
       Expression<bool> Function($$FavoritesTableFilterComposer f) f) {
@@ -1341,6 +1440,12 @@ class $$EventsTableOrderingComposer
 
   ColumnOrderings<String> get contact => $composableBuilder(
       column: $table.contact, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get eventLink => $composableBuilder(
+      column: $table.eventLink, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get eventType => $composableBuilder(
+      column: $table.eventType, builder: (column) => ColumnOrderings(column));
 }
 
 class $$EventsTableAnnotationComposer
@@ -1372,6 +1477,12 @@ class $$EventsTableAnnotationComposer
 
   GeneratedColumn<String> get contact =>
       $composableBuilder(column: $table.contact, builder: (column) => column);
+
+  GeneratedColumn<String> get eventLink =>
+      $composableBuilder(column: $table.eventLink, builder: (column) => column);
+
+  GeneratedColumn<String> get eventType =>
+      $composableBuilder(column: $table.eventType, builder: (column) => column);
 
   Expression<T> favoritesRefs<T extends Object>(
       Expression<T> Function($$FavoritesTableAnnotationComposer a) f) {
@@ -1425,6 +1536,8 @@ class $$EventsTableTableManager extends RootTableManager<
             Value<DateTime> date = const Value.absent(),
             Value<String> location = const Value.absent(),
             Value<String> contact = const Value.absent(),
+            Value<String?> eventLink = const Value.absent(),
+            Value<String> eventType = const Value.absent(),
           }) =>
               EventsCompanion(
             id: id,
@@ -1434,6 +1547,8 @@ class $$EventsTableTableManager extends RootTableManager<
             date: date,
             location: location,
             contact: contact,
+            eventLink: eventLink,
+            eventType: eventType,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -1443,6 +1558,8 @@ class $$EventsTableTableManager extends RootTableManager<
             required DateTime date,
             required String location,
             required String contact,
+            Value<String?> eventLink = const Value.absent(),
+            Value<String> eventType = const Value.absent(),
           }) =>
               EventsCompanion.insert(
             id: id,
@@ -1452,6 +1569,8 @@ class $$EventsTableTableManager extends RootTableManager<
             date: date,
             location: location,
             contact: contact,
+            eventLink: eventLink,
+            eventType: eventType,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>
