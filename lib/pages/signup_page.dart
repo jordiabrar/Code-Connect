@@ -118,47 +118,56 @@ class _SignUpPageState extends State<SignUpPage> {
   }
 
   Widget _buildSelection() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-      child: Column(
-        children: UserType.values.map((type) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: InkWell(
-              onTap: () => setState(() => _selectedType = type),
-              borderRadius: BorderRadius.circular(12),
-              child: Ink(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      type == UserType.organization
-                          ? Icons.group_outlined
-                          : Icons.person_outline,
-                      size: 64,
-                      color: Colors.black54,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      type.title,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: UserType.values.map((type) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: InkWell(
+                onTap: () => setState(() => _selectedType = type),
+                borderRadius: BorderRadius.circular(12),
+                child: Ink(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Icon(
+                        type == UserType.organization
+                            ? Icons.group_outlined
+                            : Icons.person_outline,
+                        size: 64,
+                        color: Colors.black54,
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(type.subtitle,
-                        style: TextStyle(color: Colors.grey.shade600)),
-                  ],
+                      const SizedBox(height: 12),
+                      Text(
+                        type.title,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        type.subtitle,
+                        style: TextStyle(color: Colors.grey.shade600),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        }).toList(),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
