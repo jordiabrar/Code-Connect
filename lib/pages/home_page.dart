@@ -19,6 +19,7 @@ class _HomePageState extends State<HomePage> {
   late Future<List<Event>> _eventsFuture;
   final Set<int> _favIds = {};
   int? _userId;
+  String? _selectedCategory;
 
   @override
   void initState() {
@@ -64,6 +65,39 @@ class _HomePageState extends State<HomePage> {
         onFavorite: () => _toggleFavorite(e),
       ),
     ));
+  }
+
+  List<Event> _filterAndSortEvents(List<Event> events, bool isUpcoming) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    // Filter berdasarkan kategori
+    var filtered = events;
+    if (_selectedCategory != null && _selectedCategory != 'All') {
+      filtered = events.where((e) {
+        final eventType = (e.eventType ?? 'pelatihan').toString().toLowerCase();
+        return eventType == _selectedCategory!.toLowerCase();
+      }).toList();
+    }
+
+    // Filter berdasarkan upcoming atau finished
+    if (isUpcoming) {
+      filtered = filtered.where((e) {
+        final eventDate = DateTime(e.date.year, e.date.month, e.date.day);
+        return eventDate.isAfter(today) || eventDate.isAtSameMomentAs(today);
+      }).toList();
+      // Sort: tanggal terdekat dulu
+      filtered.sort((a, b) => a.date.compareTo(b.date));
+    } else {
+      filtered = filtered.where((e) {
+        final eventDate = DateTime(e.date.year, e.date.month, e.date.day);
+        return eventDate.isBefore(today);
+      }).toList();
+      // Sort: tanggal terbaru dulu (yang baru lewat)
+      filtered.sort((a, b) => b.date.compareTo(a.date));
+    }
+
+    return filtered;
   }
 
   @override
@@ -119,18 +153,50 @@ class _HomePageState extends State<HomePage> {
                 ),
                 const SizedBox(height: 24),
 
-                // UPCOMING EVENTS
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Upcoming Events',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                // CATEGORY FILTER
+                SizedBox(
+                  height: 40,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _CategoryChip(
+                        label: 'All',
+                        isSelected: _selectedCategory == null ||
+                            _selectedCategory == 'All',
+                        onTap: () => setState(() => _selectedCategory = 'All'),
+                      ),
+                      const SizedBox(width: 8),
+                      _CategoryChip(
+                        label: 'Workshop',
+                        isSelected: _selectedCategory == 'Workshop',
+                        onTap: () =>
+                            setState(() => _selectedCategory = 'Workshop'),
+                      ),
+                      const SizedBox(width: 8),
+                      _CategoryChip(
+                        label: 'Webinar',
+                        isSelected: _selectedCategory == 'Webinar',
+                        onTap: () =>
+                            setState(() => _selectedCategory = 'Webinar'),
+                      ),
+                      const SizedBox(width: 8),
+                      _CategoryChip(
+                        label: 'Lomba',
+                        isSelected: _selectedCategory == 'Lomba',
+                        onTap: () =>
+                            setState(() => _selectedCategory = 'Lomba'),
+                      ),
+                      const SizedBox(width: 8),
+                      _CategoryChip(
+                        label: 'Pelatihan',
+                        isSelected: _selectedCategory == 'Pelatihan',
+                        onTap: () =>
+                            setState(() => _selectedCategory = 'Pelatihan'),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 24),
 
                 Expanded(
                   child: FutureBuilder<List<Event>>(
@@ -139,29 +205,77 @@ class _HomePageState extends State<HomePage> {
                       if (evSnap.connectionState != ConnectionState.done) {
                         return const Center(child: CircularProgressIndicator());
                       }
-                      final events = evSnap.data ?? [];
-                      if (events.isEmpty) {
+                      final allEvents = evSnap.data ?? [];
+
+                      final upcomingEvents =
+                          _filterAndSortEvents(allEvents, true);
+                      final finishedEvents =
+                          _filterAndSortEvents(allEvents, false);
+
+                      if (upcomingEvents.isEmpty && finishedEvents.isEmpty) {
                         return const Center(child: Text('No events'));
                       }
-                      return ListView.builder(
-                        itemCount: events.length,
-                        itemBuilder: (ctx, i) {
-                          final e = events[i];
-                          final isFav = _favIds.contains(e.id);
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8.0),
-                            child: GestureDetector(
-                              onTap: () => _openDetail(e),
-                              child: _EventCard(
-                                event: e,
-                                isFavorite: isFav,
-                                onFavorite: () => _toggleFavorite(e),
-                                onOpenLink: (link) =>
-                                    _launchLink(context, link),
-                              ),
+
+                      return ListView(
+                        children: [
+                          // UPCOMING EVENTS
+                          if (upcomingEvents.isNotEmpty) ...[
+                            const Text(
+                              'Upcoming Events',
+                              style: TextStyle(
+                                  fontSize: 18, fontWeight: FontWeight.bold),
                             ),
-                          );
-                        },
+                            const SizedBox(height: 8),
+                            ...upcomingEvents.map((e) {
+                              final isFav = _favIds.contains(e.id);
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8.0),
+                                child: GestureDetector(
+                                  onTap: () => _openDetail(e),
+                                  child: _EventCard(
+                                    event: e,
+                                    isFavorite: isFav,
+                                    onFavorite: () => _toggleFavorite(e),
+                                    onOpenLink: (link) =>
+                                        _launchLink(context, link),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            const SizedBox(height: 24),
+                          ],
+
+                          // FINISHED EVENTS
+                          if (finishedEvents.isNotEmpty) ...[
+                            const Text(
+                              'Finished Events',
+                              style: TextStyle(
+                                  fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 8),
+                            ...finishedEvents.map((e) {
+                              final isFav = _favIds.contains(e.id);
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8.0),
+                                child: Opacity(
+                                  opacity: 0.6,
+                                  child: GestureDetector(
+                                    onTap: () => _openDetail(e),
+                                    child: _EventCard(
+                                      event: e,
+                                      isFavorite: isFav,
+                                      onFavorite: () => _toggleFavorite(e),
+                                      onOpenLink: (link) =>
+                                          _launchLink(context, link),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ],
+                        ],
                       );
                     },
                   ),
@@ -198,6 +312,36 @@ class _HomePageState extends State<HomePage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Gagal membuka link')));
     }
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _CategoryChip({
+    Key? key,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Chip(
+        label: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.black,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+        backgroundColor: isSelected ? Colors.blue : Colors.grey[200],
+      ),
+    );
   }
 }
 
@@ -293,7 +437,7 @@ class _EventCard extends StatelessWidget {
   }
 
   Color _colorForEventType(String type) {
-    switch (type) {
+    switch (type.toLowerCase()) {
       case 'workshop':
         return Colors.blue;
       case 'webinar':
@@ -418,7 +562,7 @@ class _DetailPage extends StatelessWidget {
   }
 
   Color _colorForEventType(String type) {
-    switch (type) {
+    switch (type.toLowerCase()) {
       case 'workshop':
         return Colors.blue;
       case 'webinar':
